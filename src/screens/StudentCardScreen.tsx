@@ -4,7 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { LogoMark } from '../components/AnimatedLogo';
 import { Text } from '../components/AppText';
-import Avatar from '../components/Avatar';
+import OxfordPortrait from '../components/OxfordPortrait';
 import FormBanner from '../components/FormBanner';
 import PrimaryButton from '../components/PrimaryButton';
 import ScreenScroll from '../components/ScreenScroll';
@@ -84,8 +84,9 @@ export default function StudentCardScreen({ navigation }: RootStackScreenProps<'
               </View>
             </View>
             <View style={styles.cardBody}>
+              {/* Своё фото студента, а пока его нет — рисованный портрет в оксфордском стиле */}
               <View style={styles.photo}>
-                <Avatar firstName={user.firstName} lastName={user.lastName} seed={user.id} size={92} photo={user.photo} />
+                {user.photo ? <Image source={{ uri: user.photo }} style={styles.photoImage} accessibilityIgnoresInvertColors /> : <OxfordPortrait width={88} height={110} />}
               </View>
               <View style={styles.info}>
                 <Text style={styles.name} numberOfLines={2}>
@@ -191,11 +192,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
   },
   photo: {
-    padding: 3,
-    borderRadius: 52,
-    borderWidth: 1.5,
-    borderColor: brand.antiqueGold,
+    width: 88,
+    height: 110,
+    borderRadius: 10,
+    overflow: 'hidden',
     alignSelf: 'flex-start',
+  },
+  photoImage: {
+    width: 88,
+    height: 110,
   },
   info: {
     flex: 1,

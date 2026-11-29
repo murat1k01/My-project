@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
@@ -74,6 +74,9 @@ export default function ListingsView({ mode, onBack, onWrite }: Props) {
   const list = useApi<{ listings: Listing[] }>(focused ? `/api/listings?kind=${kind}${q ? `&q=${encodeURIComponent(q)}` : ''}` : null);
   const listings = (list.data?.listings ?? []).filter((l) => !category || l.category === category);
   const heading = isDark ? colors.text : colors.primary;
+  const { width } = useWindowDimensions();
+  // Ширина карточки товара: две колонки внутри кремовой панели
+  const tileWidth = Math.floor((Math.min(width, 760) - 40 - spacing.md) / 2);
 
   const run = async (action: () => Promise<unknown>, done?: string) => {
     setError(null);
@@ -152,7 +155,19 @@ export default function ListingsView({ mode, onBack, onWrite }: Props) {
         emptyText={t('lsEmptyText')}
         onRetry={() => void list.reload()}
       >
-        {listings.map((item) => (
+        {mode === 'market' && listings.length > 0 ? <Text style={[type.heading, { color: heading }]}>{t('mpOffers')}</Text> : null}
+        <View style={mode === 'market' ? styles.grid : styles.listCol}>
+        {listings.map((item) => mode === 'market' ? (
+          <ProductTile
+            key={item.id}
+            item={item}
+            width={tileWidth}
+            onWrite={() => item.ownerName && onWrite(item.ownerId, item.ownerName)}
+            onToggle={() => void run(() => api('PATCH', `/api/listings/${item.id}`, { status: item.status === 'active' ? 'closed' : 'active' }))}
+            onDelete={() => void run(() => api('DELETE', `/api/listings/${item.id}`), t('lsDeleted'))}
+            onReport={() => void run(() => api('POST', `/api/listings/${item.id}/report`), t('lsReported'))}
+          />
+        ) : (
           <ListingCard
             key={item.id}
             item={item}
@@ -162,9 +177,60 @@ export default function ListingsView({ mode, onBack, onWrite }: Props) {
             onReport={() => void run(() => api('POST', `/api/listings/${item.id}/report`), t('lsReported'))}
           />
         ))}
+        </View>
       </StateView>
       <Text style={[type.caption, { color: colors.textMuted }]}>{t('lsSafety')}</Text>
     </ScreenScroll>
+  );
+}
+
+/** Карточка товара маркетплейса: большое фото, название, цена, действия */
+function ProductTile({ item, width, onWrite, onToggle, onDelete, onReport }: { item: Listing; width: number; onWrite: () => void; onToggle: () => void; onDelete: () => void; onReport: () => void }) {
+  const { colors, isDark } = useTheme();
+  const { t } = useI18n();
+  const category = MARKET_CATEGORIES.find((c) => c.key === item.category);
+  return (
+    <View style={[styles.tile, { width, backgroundColor: colors.surface, borderColor: colors.border, shadowColor: colors.shadow }, item.status === 'closed' && styles.closed]}>
+      {item.photo ? (
+        <Image source={{ uri: item.photo }} style={styles.tilePhoto} accessibilityIgnoresInvertColors />
+      ) : (
+        <View style={[styles.tilePhoto, styles.photoEmpty, { backgroundColor: colors.surfaceAlt }]}>
+          <Ionicons name={category?.icon ?? 'pricetag-outline'} size={40} color={colors.textMuted} />
+        </View>
+      )}
+      <View style={styles.tileBody}>
+        <Text style={[styles.tileTitle, { color: colors.text }]} numberOfLines={2}>
+          {item.title}
+        </Text>
+        <Text style={[styles.price, { color: isDark ? colors.gold : colors.primary }]}>{formatMoney(item.price ?? 0, t('currency'))}</Text>
+        <Text style={[type.caption, { color: colors.textMuted }]} numberOfLines={1}>
+          {item.mine ? t('lsMine') : item.ownerName}
+          {item.status === 'closed' ? ` · ${t('lsClosed')}` : ''}
+        </Text>
+        <View style={styles.tileActions}>
+          {item.mine ? (
+            <>
+              <Pressable onPress={onToggle} hitSlop={6} accessibilityRole="button" accessibilityLabel={item.status === 'active' ? t('lsClose') : t('lsReopen')} style={[styles.iconBtn, { borderColor: colors.border }]}>
+                <Ionicons name={item.status === 'active' ? 'checkmark-done-outline' : 'refresh-outline'} size={17} color={colors.text} />
+              </Pressable>
+              <Pressable onPress={onDelete} hitSlop={6} accessibilityRole="button" accessibilityLabel={t('delete')} style={[styles.iconBtn, { borderColor: colors.border }]}>
+                <Ionicons name="trash-outline" size={17} color={colors.danger} />
+              </Pressable>
+            </>
+          ) : (
+            <>
+              <Pressable onPress={onWrite} accessibilityRole="button" accessibilityLabel={t('lsWrite')} style={[styles.writeBtn, { backgroundColor: colors.primary }]}>
+                <Ionicons name="chatbubble-ellipses-outline" size={15} color={colors.onPrimary} />
+                <Text style={[styles.writeText, { color: colors.onPrimary }]}>{t('lsWrite')}</Text>
+              </Pressable>
+              <Pressable onPress={onReport} hitSlop={6} accessibilityRole="button" accessibilityLabel={t('lsReport')} style={[styles.iconBtn, { borderColor: colors.border }]}>
+                <Ionicons name="flag-outline" size={16} color={colors.textMuted} />
+              </Pressable>
+            </>
+          )}
+        </View>
+      </View>
+    </View>
   );
 }
 
@@ -346,6 +412,62 @@ const styles = StyleSheet.create({
   },
   closed: {
     opacity: 0.6,
+  },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.md,
+  },
+  listCol: {
+    gap: spacing.sm,
+  },
+  tile: {
+    borderRadius: radius.md,
+    borderWidth: 1,
+    overflow: 'hidden',
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 2,
+  },
+  tilePhoto: {
+    width: '100%',
+    height: 130,
+  },
+  tileBody: {
+    padding: spacing.sm,
+    gap: 3,
+  },
+  tileTitle: {
+    fontFamily: fonts.card,
+    fontSize: 14,
+    lineHeight: 19,
+  },
+  tileActions: {
+    flexDirection: 'row',
+    gap: 6,
+    marginTop: 6,
+  },
+  iconBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  writeBtn: {
+    flex: 1,
+    height: 34,
+    borderRadius: 17,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+  },
+  writeText: {
+    fontFamily: fonts.semibold,
+    fontSize: 12,
   },
   cardRow: {
     flexDirection: 'row',

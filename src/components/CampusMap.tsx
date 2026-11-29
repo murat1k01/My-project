@@ -14,6 +14,8 @@ export type CampusMapProps = {
   selectedId: string | null;
   onSelect: (id: string) => void;
   showUser: boolean;
+  /** Объёмный режим: камера наклоняется, видны 3D-здания */
+  mode3d: boolean;
 };
 
 const CAMPUS_REGION = { latitude: 43.2447, longitude: 76.9328, latitudeDelta: 0.012, longitudeDelta: 0.012 };
@@ -22,18 +24,19 @@ const CAMPUS_REGION = { latitude: 43.2447, longitude: 76.9328, latitudeDelta: 0.
  * Карта кампуса на телефоне: тёмно-синие маркеры зданий с золотой обводкой, остановки — маленькие точки.
  * В браузере используется CampusMap.web.tsx.
  */
-export default function CampusMap({ places, stops, selectedId, onSelect, showUser }: CampusMapProps) {
+export default function CampusMap({ places, stops, selectedId, onSelect, showUser, mode3d }: CampusMapProps) {
   const map = useRef<MapView>(null);
 
-  // Плавно перелетаем к выбранному зданию
+  // Плавно перелетаем к выбранному зданию; в 3D камера наклонена и чуть повёрнута
   useEffect(() => {
-    const place = places.find((p) => p.id === selectedId);
-    if (place) map.current?.animateToRegion({ latitude: place.lat, longitude: place.lon, latitudeDelta: 0.005, longitudeDelta: 0.005 }, 600);
-  }, [selectedId, places]);
+    const place = places.find((p) => p.id === selectedId) ?? places[0];
+    if (!place) return;
+    map.current?.animateCamera({ center: { latitude: place.lat, longitude: place.lon }, pitch: mode3d ? 60 : 0, heading: mode3d ? 30 : 0, zoom: mode3d ? 17.5 : 16 }, { duration: 700 });
+  }, [selectedId, places, mode3d]);
 
   return (
     <View style={styles.wrap}>
-      <MapView ref={map} style={StyleSheet.absoluteFill} initialRegion={CAMPUS_REGION} showsUserLocation={showUser} toolbarEnabled={false}>
+      <MapView ref={map} style={StyleSheet.absoluteFill} initialRegion={CAMPUS_REGION} showsUserLocation={showUser} showsBuildings pitchEnabled rotateEnabled toolbarEnabled={false}>
         {stops.map((stop) => (
           <Marker key={`${stop.name}-${stop.lat}`} coordinate={{ latitude: stop.lat, longitude: stop.lon }} title={stop.name} description={stop.routes.map((r) => r.number).join(', ')}>
             <View style={styles.stop}>

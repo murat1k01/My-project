@@ -151,6 +151,25 @@ export default function StudyRoomScreen({ navigation }: RootStackScreenProps<'St
           </View>
         </StateView>
 
+        {/* Сводка брони: корпус, комната, день и время */}
+        <View style={[styles.summary, { backgroundColor: colors.surface, borderColor: colors.gold }]}>
+          <Text style={[styles.summaryTitle, { color: heading }]}>{t('srSummary')}</Text>
+          {[
+            { icon: 'business-outline' as const, label: t('adminFBuilding'), value: room?.building ?? '—' },
+            { icon: 'easel-outline' as const, label: t('srChooseRoom'), value: room?.name ?? '—' },
+            { icon: 'calendar-outline' as const, label: t('srDay'), value: date.split('-').reverse().join('.') },
+            { icon: 'time-outline' as const, label: t('srTime'), value: picked ? `${picked}–${end(picked)}` : t('srPickTime') },
+          ].map((row, index) => (
+            <View key={row.label} style={[styles.summaryRow, index > 0 && { borderTopWidth: 1, borderTopColor: colors.border }]}>
+              <Ionicons name={row.icon} size={20} color={isDark ? colors.gold : colors.primary} />
+              <View style={styles.flex}>
+                <Text style={[type.caption, { color: colors.textMuted }]}>{row.label}</Text>
+                <Text style={[styles.roomName, { color: colors.text }]}>{row.value}</Text>
+              </View>
+            </View>
+          ))}
+        </View>
+
         {error ? <FormBanner text={error} /> : null}
         {success ? <FormBanner kind="success" text={success} /> : null}
         <PrimaryButton title={t('srBook')} icon="calendar-outline" loading={busy} disabled={!picked} onPress={() => void book()} />
@@ -188,6 +207,23 @@ const styles = StyleSheet.create({
   },
   rooms: {
     gap: spacing.sm,
+  },
+  summary: {
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+  },
+  summaryTitle: {
+    fontFamily: fonts.card,
+    fontSize: 17,
+    paddingVertical: spacing.sm,
+  },
+  summaryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingVertical: spacing.sm,
   },
   room: {
     flexDirection: 'row',

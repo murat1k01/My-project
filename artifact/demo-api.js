@@ -614,6 +614,48 @@
     return { status: 201, data: { request: view } };
   }, true);
 
+
+  // ---------- Помощник ALT AI: в демо отвечает Claude через возможность артефакта «sample» ----------
+  // Вопрос уходит в Claude от имени того, кто открыл страницу; первый вопрос спрашивает разрешение.
+  let samplePromise = null;
+  const getSample = () => {
+    if (!samplePromise) samplePromise = window.claude && typeof window.claude.use === 'function' ? window.claude.use('sample').catch(() => null) : Promise.resolve(null);
+    return samplePromise;
+  };
+  add('GET', '/api/ai/status', async () => ({ available: Boolean(await getSample()) }), true);
+  add('POST', '/api/ai/chat', async ({ user, body }) => {
+    const sample = await getSample();
+    if (!sample) throw new HttpError(501, 'ai_not_configured', 'Claude недоступен в этом окне. Работает встроенный помощник.');
+    const turns = (Array.isArray(body.messages) ? body.messages.slice(-16) : [])
+      .filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim())
+      .map((m) => ({ role: m.role, content: m.content.trim().slice(0, 4000) }));
+    while (turns.length && turns[0].role !== 'user') turns.shift();
+    if (!turns.length || turns[turns.length - 1].role !== 'user') throw bad('required', 'Напишите вопрос');
+    const rules = [
+      'Ты — ALT AI, академический помощник студентов ALT University имени Мухамеджана Тынышпаева (Алматы) в приложении ALTushki.',
+      'Помогай с учёбой: объясняй темы, помогай готовиться к экзаменам, предлагай идеи для заданий, помогай с программированием, переводи текст, подсказывай по жизни университета и разделам приложения.',
+      'Отвечай кратко и по делу, на языке вопроса (русский, казахский или английский). Код оформляй блоками Markdown.',
+      'Факты об университете бери только из сведений ниже. Если ответа там нет — так и скажи и посоветуй уточнить на alt.edu.kz. Не выдумывай даты, оценки, расписание и контакты.',
+      'Не пиши готовые работы целиком для сдачи: объясняй и помогай понять.',
+      `Студент: ${user.firstName}, ${user.faculty}, ${user.course} курс, группа ${user.group}. Сегодня ${localDate()}.`,
+      '',
+      'Сведения об университете:',
+      ...DATA.pages.map((p) => `## ${p.title}\n${p.body}`.slice(0, 3000)),
+      '',
+      'Дальше — переписка со студентом. Ответь на его последнее сообщение.',
+    ].join('\n');
+    try {
+      const { text } = await sample([{ role: 'user', content: rules }, ...turns], { cache: false });
+      return { reply: text, refused: false };
+    } catch (e) {
+      const code = e && e.code;
+      if (code === 'refused') return { reply: null, refused: true };
+      if (code === 'not_granted' || code === 'sampling_disabled' || code === 'not_declared' || code === 'capability_disabled') throw new HttpError(403, 'ai_not_granted', 'Доступ к Claude для этой страницы не разрешён. Работает встроенный помощник.');
+      if (code === 'rate_limited') throw new HttpError(429, 'rate_limited', 'Слишком много вопросов. Попробуйте позже.');
+      throw new HttpError(503, 'ai_unavailable', 'Помощник сейчас недоступен. Попробуйте позже.');
+    }
+  }, true);
+
   const json = (status, data) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } });
   const realFetch = window.fetch.bind(window);
 

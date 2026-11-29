@@ -3,6 +3,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { createRouter, ApiError, LAUNDRY_SLOTS, PLANS } from './core/router.js';
 import * as security from './security.js';
+import { aiConfigured, createAi } from './ai.js';
 
 export { LAUNDRY_SLOTS, PLANS };
 
@@ -17,6 +18,8 @@ export function createApi(db, options = {}) {
     transport: JSON.parse(readFileSync(new URL('./data/almaty-bus-routes.json', import.meta.url))),
     // Обложка из папки проекта надёжнее внешнего сайта, который может быть недоступен из сети пользователя
     hasCover: (name) => existsSync(coverFile(name)),
+    // Помощник ALT AI работает, только если серверу дали доступ к Claude (ключ в окружении сервера)
+    ai: options.ai ?? (aiConfigured() ? createAi() : null),
   });
 
   const send = (res, status, data) => {

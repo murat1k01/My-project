@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Pressable, ScrollViewInstance, StyleSheet, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -45,11 +45,18 @@ export default function WalletScreen({ navigation }: RootStackScreenProps<'Walle
   const wallet = useApi<Wallet>(focused ? '/api/wallet' : null);
   const cards = useApi<{ cards: Card[] }>(focused ? '/api/payment-methods' : null);
   const [panel, setPanel] = useState<'topup' | Purpose | null>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const card = cards.data?.cards[0] ?? null;
   const heading = isDark ? colors.text : colors.primary;
+
+  // Кнопка «История» прокручивает экран к списку операций
+  const showHistory = () => {
+    setPanel(null);
+    scrollRef.current?.scrollToEnd({ animated: true });
+  };
 
   const send = async (path: string, body: object, done: string) => {
     if (busy) return;
@@ -69,7 +76,7 @@ export default function WalletScreen({ navigation }: RootStackScreenProps<'Walle
   };
 
   return (
-    <ScreenScroll title={t('walletTitle')} onBack={navigation.goBack}>
+    <ScreenScroll title={t('walletTitle')} onBack={navigation.goBack} scrollRef={scrollRef}>
       <FormBanner kind="info" text={t('walletTestNote')} />
       <StateView loading={wallet.loading} error={wallet.error} hasData={wallet.data !== null} onRetry={() => void wallet.reload()}>
         <LinearGradient colors={[brand.deepNavy, brand.navy] as const} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.balance}>
@@ -82,6 +89,12 @@ export default function WalletScreen({ navigation }: RootStackScreenProps<'Walle
             <Ionicons name="add" size={28} color={brand.navy} />
           </Pressable>
         </LinearGradient>
+
+        <View style={styles.quick}>
+          <QuickButton icon="card-outline" label={t('walletQuickPay')} onPress={() => setPanel(panel === 'food' ? null : 'food')} />
+          <QuickButton icon="add-circle-outline" label={t('walletQuickTopup')} onPress={() => setPanel(panel === 'topup' ? null : 'topup')} />
+          <QuickButton icon="time-outline" label={t('walletQuickHistory')} onPress={showHistory} />
+        </View>
 
         {panel === 'topup' ? (
           <View style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.gold }]}>
@@ -152,6 +165,17 @@ export default function WalletScreen({ navigation }: RootStackScreenProps<'Walle
   );
 }
 
+/** Быстрая кнопка под карточкой баланса */
+function QuickButton({ icon, label, onPress }: { icon: IoniconName; label: string; onPress: () => void }) {
+  const { colors, isDark } = useTheme();
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [styles.quickBtn, { backgroundColor: colors.surface, borderColor: colors.border }, pressed && styles.pressed]}>
+      <Ionicons name={icon} size={22} color={isDark ? colors.gold : colors.primary} />
+      <Text style={[styles.quickText, { color: colors.text }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   flex: {
     flex: 1,
@@ -192,6 +216,22 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.8,
+  },
+  quick: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  quickBtn: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+  },
+  quickText: {
+    fontFamily: fonts.card,
+    fontSize: 12,
   },
   panel: {
     gap: spacing.sm,

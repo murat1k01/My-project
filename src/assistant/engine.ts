@@ -8,7 +8,8 @@ import type { Language } from '../i18n/translations';
 
 export type Todo = { id: string; title: string; dueDate: string | null; done: boolean };
 export type AssistantAction = { label: string; screen: 'Schedule' | 'Messages' };
-export type AssistantReply = { text: string; actions?: AssistantAction[]; changed?: boolean };
+/** ai: команда не распознана — если Claude доступен, на вопрос отвечает он */
+export type AssistantReply = { text: string; actions?: AssistantAction[]; changed?: boolean; ai?: boolean };
 
 type Say = (ru: string, kk: string, en: string) => string;
 
@@ -116,15 +117,16 @@ export async function answer(input: string, language: Language): Promise<Assista
   }
 
   if (/спланир|распредел|план на неделю|жоспарла|plan my|plan the week/.test(lower)) return planWeek(say);
-  if (/мои задачи|задачи|что сделать|тапсырма|tasks|to.?do/.test(lower)) return listTodos(say);
+  if (/^(мои задачи|список задач|покажи задачи|тапсырмаларым|менің тапсырмаларым|my tasks|show tasks)/.test(lower)) return listTodos(say);
   if (/расписан|пара|сабақ|schedule|lesson/.test(lower)) {
     return {
       text: say('Расписание занятий открывается в разделе «Расписание». Оно пока не связано с системой ALT, поэтому сверяйте его с офисом регистратора.', 'Сабақ кестесі «Сабақ кестесі» бөлімінде. Ол ALT жүйесімен әлі байланыспаған, тіркеу офисімен тексеріңіз.', 'The timetable is in the Schedule section. It is not connected to the ALT system yet, so check with the registrar.'),
       actions: [{ label: say('Открыть расписание', 'Кестені ашу', 'Open schedule'), screen: 'Schedule' }],
+      ai: true,
     };
   }
   if (/сообщен|написать|хабарлама|message/.test(lower)) {
-    return { text: say('Написать студенту можно во вкладке «Студенты»: откройте профиль и нажмите «Написать сообщение».', 'Студентке «Студенттер» бөлімінен жаза аласыз: профильді ашып, «Хабарлама жазу» басыңыз.', 'Open a student in the Students tab and tap "Write a message".'), actions: [{ label: say('Мои сообщения', 'Хабарламаларым', 'My messages'), screen: 'Messages' }] };
+    return { text: say('Написать студенту можно во вкладке «Студенты»: откройте профиль и нажмите «Написать сообщение».', 'Студентке «Студенттер» бөлімінен жаза аласыз: профильді ашып, «Хабарлама жазу» басыңыз.', 'Open a student in the Students tab and tap "Write a message".'), actions: [{ label: say('Мои сообщения', 'Хабарламаларым', 'My messages'), screen: 'Messages' }], ai: true };
   }
   return {
     text: say(
@@ -132,5 +134,6 @@ export async function answer(input: string, language: Language): Promise<Assista
       'Мен ALT AI көмекшісімін. Істей аламын:\n• тапсырма жазу — «тапсырма қос есеп тапсыру ертең»;\n• тапсырмаларды көрсету — «тапсырмаларым»;\n• күндерге бөлу — «аптаны жоспарла»;\n• орындалғанын белгілеу — «дайын 1».',
       'I am the ALT AI assistant. I can:\n• add a task — "add task submit the report tomorrow";\n• show tasks — "my tasks";\n• spread tasks over days — "plan the week";\n• mark done — "done 1".',
     ),
+    ai: true,
   };
 }

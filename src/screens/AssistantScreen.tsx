@@ -3,7 +3,7 @@ import { ImageBackground, KeyboardAvoidingView, Platform, Pressable, ScrollView,
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { api, errorMessage } from '../api/client';
+import { api, ApiError, errorMessage } from '../api/client';
 import { answer, AssistantAction, showDate, Todo } from '../assistant/engine';
 import { LogoMark } from '../components/AnimatedLogo';
 import { Text } from '../components/AppText';
@@ -18,11 +18,12 @@ import { radius, SCREEN_PADDING, spacing } from '../theme/metrics';
 import { fonts, type } from '../theme/typography';
 import type { IoniconName } from '../types/Service';
 
-type Bubble = { id: number; from: 'me' | 'bot'; text: string; actions?: AssistantAction[] };
+type Bubble = { id: number; from: 'me' | 'bot'; text: string; actions?: AssistantAction[]; note?: string };
 
 /**
  * Помощник ALT AI в тёмно-синем стиле: фото университета, приветствие с логотипом, быстрые действия и поле вопроса внизу.
- * Помощник работает по правилам на устройстве (задачи и план недели), а не через нейросеть.
+ * Вопросы об учёбе и университете отвечает Claude через сервер (или через возможность артефакта в веб-демо);
+ * команды задач («добавь задачу», «спланируй неделю») выполняет встроенный помощник. Без доступа к Claude работает только он.
  */
 export default function AssistantScreen({ navigation }: RootStackScreenProps<'Assistant'>) {
   const { t, language } = useI18n();
@@ -32,6 +33,8 @@ export default function AssistantScreen({ navigation }: RootStackScreenProps<'As
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [chat, setChat] = useState<Bubble[]>(() => [{ id: 0, from: 'bot', text: t('aiHello') }]);
+  // Claude недоступен в этом окне (сервер без ключа или нет разрешения): больше не пытаемся
+  const [aiOff, setAiOff] = useState(false);
 
   const ask = async (question: string) => {
     const text = question.trim();
@@ -42,8 +45,25 @@ export default function AssistantScreen({ navigation }: RootStackScreenProps<'As
     setChat((prev) => [...prev, { id: base, from: 'me', text }]);
     try {
       const reply = await answer(text, language);
-      setChat((prev) => [...prev, { id: base + 1, from: 'bot', text: reply.text, actions: reply.actions }]);
-      if (reply.changed) await todos.reload();
+      if (!reply.ai || aiOff) {
+        setChat((prev) => [...prev, { id: base + 1, from: 'bot', text: reply.text, actions: reply.actions }]);
+        if (reply.changed) await todos.reload();
+        return;
+      }
+      // Вопрос — Claude. Отправляем последние реплики, чтобы он помнил разговор
+      const history = [...chat.slice(1), { id: base, from: 'me' as const, text }]
+        .slice(-12)
+        .map((b) => ({ role: b.from === 'me' ? 'user' : 'assistant', content: b.text }));
+      try {
+        const res = await api<{ reply: string | null; refused: boolean }>('POST', '/api/ai/chat', { messages: history, language });
+        setChat((prev) => [...prev, { id: base + 1, from: 'bot', text: res.reply ?? t('aiRefused'), actions: reply.actions }]);
+      } catch (err) {
+        // Claude не подключён или не разрешён — отвечает встроенный помощник и честно об этом говорит
+        if (err instanceof ApiError && (err.status === 501 || err.status === 403)) {
+          setAiOff(true);
+          setChat((prev) => [...prev, { id: base + 1, from: 'bot', text: reply.text, actions: reply.actions, note: t('aiOfflineNote') }]);
+        } else throw err;
+      }
     } catch (e) {
       setChat((prev) => [...prev, { id: base + 1, from: 'bot', text: errorMessage(e) }]);
     } finally {
@@ -73,6 +93,10 @@ export default function AssistantScreen({ navigation }: RootStackScreenProps<'As
   };
 
   const suggestions: { icon: IoniconName; text: string }[] = [
+    { icon: 'bulb-outline', text: t('aiSuggestExplain') },
+    { icon: 'school-outline', text: t('aiSuggestExam') },
+    { icon: 'code-slash-outline', text: t('aiSuggestCode') },
+    { icon: 'information-circle-outline', text: t('aiSuggestUni') },
     { icon: 'add-circle-outline', text: t('aiSuggestAdd') },
     { icon: 'calendar-outline', text: t('aiSuggestPlan') },
     { icon: 'list-outline', text: t('aiSuggestTasks') },
@@ -129,7 +153,8 @@ export default function AssistantScreen({ navigation }: RootStackScreenProps<'As
                         <Text style={styles.botName}>ALT AI</Text>
                       </View>
                     ) : null}
-                    <Text style={[type.body, { color: bubble.from === 'me' ? brand.navy : brand.ivory }]}>{bubble.text}</Text>
+                    <RichText text={bubble.text} color={bubble.from === 'me' ? brand.navy : brand.ivory} />
+                    {bubble.note ? <Text style={styles.note}>{bubble.note}</Text> : null}
                     {bubble.actions?.map((action) => (
                       <PrimaryButton key={action.label} title={action.label} compact variant="glass" arrow onPress={() => openAction(action)} />
                     ))}
@@ -184,7 +209,49 @@ export default function AssistantScreen({ navigation }: RootStackScreenProps<'As
   );
 }
 
+/** Ответ с блоками кода Markdown: код показывается моноширинным шрифтом на тёмной плашке */
+function RichText({ text, color }: { text: string; color: string }) {
+  const parts = text.split('```');
+  return (
+    <View style={styles.rich}>
+      {parts.map((part, index) =>
+        index % 2 === 1 ? (
+          <View key={index} style={styles.code}>
+            <Text style={styles.codeText} selectable>
+              {part.replace(/^[a-zA-Z0-9+#-]*\n/, '').trimEnd()}
+            </Text>
+          </View>
+        ) : part.trim() ? (
+          <Text key={index} style={[type.body, { color }]} selectable>
+            {part.trim().replace(/\*\*(.+?)\*\*/g, '$1')}
+          </Text>
+        ) : null,
+      )}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  rich: {
+    gap: spacing.sm,
+  },
+  code: {
+    borderRadius: radius.sm,
+    padding: spacing.sm,
+    backgroundColor: 'rgba(0, 0, 0, 0.35)',
+  },
+  codeText: {
+    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+    fontSize: 13,
+    lineHeight: 18,
+    color: '#E8E3D6',
+  },
+  note: {
+    fontFamily: fonts.regular,
+    fontSize: 12,
+    lineHeight: 16,
+    color: brand.gold,
+  },
   screen: {
     flex: 1,
     backgroundColor: brand.midnight,

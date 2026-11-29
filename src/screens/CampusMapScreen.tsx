@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import * as Location from 'expo-location';
 import { Ionicons } from '@expo/vector-icons';
 import CampusMap, { NearStop } from '../components/CampusMap';
+import Chip from '../components/Chip';
 import { Text } from '../components/AppText';
 import FormBanner from '../components/FormBanner';
 import PrimaryButton from '../components/PrimaryButton';
@@ -31,6 +32,7 @@ export default function CampusMapScreen({ navigation }: RootStackScreenProps<'Ca
   const { colors, isDark } = useTheme();
   const { t, tr } = useI18n();
   const [tab, setTab] = useState<Tab>('buildings');
+  const [mode3d, setMode3d] = useState(true);
   const [selectedId, setSelectedId] = useState<string | null>(MAIN.id);
   const [me, setMe] = useState<{ lat: number; lon: number } | null>(null);
   const [locError, setLocError] = useState<string | null>(null);
@@ -71,7 +73,11 @@ export default function CampusMapScreen({ navigation }: RootStackScreenProps<'Ca
         onChange={setTab}
       />
 
-      <CampusMap places={CAMPUS_PLACES} stops={stops} selectedId={selectedId} onSelect={(id) => { setSelectedId(id); setTab('buildings'); }} showUser={me !== null} />
+      <View style={styles.modeRow}>
+        <Chip label='3D' icon='cube-outline' selected={mode3d} onPress={() => setMode3d(true)} />
+        <Chip label='2D' icon='map-outline' selected={!mode3d} onPress={() => setMode3d(false)} />
+      </View>
+      <CampusMap places={CAMPUS_PLACES} stops={stops} selectedId={selectedId} onSelect={(id) => { setSelectedId(id); setTab('buildings'); }} showUser={me !== null} mode3d={mode3d} />
 
       {/* Карточка выбранного здания */}
       <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.gold }]}>
@@ -156,6 +162,10 @@ export default function CampusMapScreen({ navigation }: RootStackScreenProps<'Ca
 const styles = StyleSheet.create({
   flex: {
     flex: 1,
+  },
+  modeRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
   },
   card: {
     gap: spacing.sm,

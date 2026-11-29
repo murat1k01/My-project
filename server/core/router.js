@@ -170,7 +170,7 @@ function readAdminFields(resource, body, partial) {
  * deps.hasCover(fileName) — есть ли обложка книги.
  */
 export function createRouter(db, deps) {
-  const { security, transport, hasCover = () => false, onResetCode = (contact, code) => console.log(`[восстановление пароля] ${contact}: код ${code} (действует ${RESET_MINUTES} мин)`), adminEmail = null, positionsUrl = null, fetchImpl = fetch } = deps;
+  const { security, transport, ai = null, hasCover = () => false, onResetCode = (contact, code) => console.log(`[восстановление пароля] ${contact}: код ${code} (действует ${RESET_MINUTES} мин)`), adminEmail = null, positionsUrl = null, fetchImpl = fetch } = deps;
   const { hashPassword, newId, newResetCode, newToken, sha256, verifyPassword } = security;
   const attempts = new Map();
 
@@ -936,6 +936,53 @@ export function createRouter(db, deps) {
     db.prepare('UPDATE doc_requests SET status = ?, history = ? WHERE id = ?').run(body.status, JSON.stringify(history), params.id);
     return { ok: true };
   }, 'admin');
+
+  // ---------- Помощник ALT AI (Claude) ----------
+  const AI_HOURLY_LIMIT = 40;
+  const aiCalls = new Map();
+
+  add('GET', '/api/ai/status', () => ({ available: Boolean(ai) }), 'user');
+
+  add('POST', '/api/ai/chat', async ({ user, body }) => {
+    if (!ai) throw new ApiError(501, 'ai_not_configured', 'Сервер не подключён к Claude. Работает встроенный помощник.');
+    const list = Array.isArray(body.messages) ? body.messages.slice(-20) : [];
+    const messages = list
+      .filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim())
+      .map((m) => ({ role: m.role, content: m.content.trim().slice(0, 4000) }));
+    // Диалог должен начинаться и заканчиваться репликой студента
+    while (messages.length && messages[0].role !== 'user') messages.shift();
+    if (!messages.length || messages[messages.length - 1].role !== 'user') throw bad('required', 'Напишите вопрос');
+    // Ограничение частоты: не больше AI_HOURLY_LIMIT вопросов в час на студента
+    const now = Date.now();
+    const recent = (aiCalls.get(user.id) ?? []).filter((t) => now - t < 3_600_000);
+    if (recent.length >= AI_HOURLY_LIMIT) throw new ApiError(429, 'rate_limited', 'Слишком много вопросов за час. Попробуйте позже.');
+    aiCalls.set(user.id, [...recent, now]);
+
+    const language = ['ru', 'kk', 'en'].includes(body.language) ? body.language : 'ru';
+    const pages = db.prepare('SELECT title, body FROM info_pages ORDER BY sort').all();
+    const system = [
+      'Ты — ALT AI, академический помощник студентов ALT University имени Мухамеджана Тынышпаева (Алматы) в приложении ALTushki.',
+      'Помогаешь с учёбой: объясняешь темы, помогаешь готовиться к экзаменам, предлагаешь идеи для заданий, помогаешь с программированием, переводишь текст, подсказываешь по жизни университета и разделам приложения.',
+      'Отвечай кратко и по делу, на языке вопроса (русский, казахский или английский). Код оформляй блоками Markdown.',
+      'Факты об университете бери только из сведений ниже. Если ответа там нет — так и скажи и посоветуй уточнить в офисе регистратора или на alt.edu.kz. Не выдумывай даты, оценки, расписание и контакты.',
+      'Не пиши готовые работы целиком для сдачи как свои: объясняй и помогай понять.',
+      'Разделы приложения: Сабақ кестесі (расписание), Кітапхана, Үлгерім (GPA), Көлік, Асхана, Жатақхана (стирка), Карьера, ALT Marketplace, Lost & Found, Study Room, ALT Wallet (тестовый режим), ALT Documents (справки), Карта кампуса, Сообщения.',
+      '',
+      'Сведения об университете:',
+      ...pages.map((p) => `## ${p.title}\n${p.body}`),
+    ].join('\n');
+    const profile = `Студент: ${user.first_name}, ${user.faculty}, ${user.course} курс, группа ${user.group_name}. Язык интерфейса: ${language}. Сегодня ${localDate()}.`;
+    // Сведения о студенте идут первой репликой, чтобы общий системный текст кешировался для всех
+    const withProfile = [{ role: 'user', content: profile }, { role: 'assistant', content: 'Понял.' }, ...messages];
+    try {
+      const { text, refused } = await ai({ system, messages: withProfile });
+      if (refused || !text) return { reply: null, refused: true };
+      return { reply: text, refused: false };
+    } catch (error) {
+      console.error('[ALT AI]', error?.status ?? '', error?.message ?? error);
+      throw new ApiError(503, 'ai_unavailable', 'Помощник сейчас недоступен. Попробуйте позже.');
+    }
+  }, 'user');
 
   // ---------- Задачи (планировщик помощника ALT AI) ----------
   const todoView = (row) => ({ id: row.id, title: row.title, dueDate: row.due_date, done: !!row.done, createdAt: row.created_at });

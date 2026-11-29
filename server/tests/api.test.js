@@ -474,3 +474,33 @@ test('карта кампуса: ближайшие остановки к гла
   assert.ok(near[0].meters <= near[near.length - 1].meters, 'по возрастанию расстояния');
   assert.ok(near[0].routes.length > 0);
 });
+
+test('помощник ALT AI: без доступа к Claude честный ответ 501, с доступом — ответ модели', async () => {
+  const { token } = await register({ contact: 'ai@example.com' });
+  if (!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_AUTH_TOKEN && !process.env.ANTHROPIC_PROFILE) {
+    assert.equal((await call('POST', '/api/ai/chat', { token, body: { messages: [{ role: 'user', content: 'Привет' }] } })).status, 501);
+  }
+  // Отдельный сервер с подменённым Claude: проверяем, что уходит в модель и что возвращается
+  const seen = [];
+  const fakeDb = openDatabase(':memory:');
+  const handler = createApi(fakeDb, { ai: async (req) => { seen.push(req); return { text: 'Ответ помощника', refused: false }; } });
+  const fake = createServer(handler);
+  await new Promise((resolve) => fake.listen(0, resolve));
+  const url = `http://127.0.0.1:${fake.address().port}`;
+  const req = async (method, path, opts = {}) => {
+    const res = await fetch(url + path, { method, headers: { 'Content-Type': 'application/json', ...(opts.token ? { Authorization: `Bearer ${opts.token}` } : {}) }, body: opts.body ? JSON.stringify(opts.body) : undefined });
+    return { status: res.status, data: await res.json() };
+  };
+  try {
+    const user = (await req('POST', '/api/auth/register', { body: student({ contact: 'ai2@example.com' }) })).data;
+    assert.equal((await req('POST', '/api/ai/chat', { token: user.token, body: { messages: [] } })).status, 400);
+    const ok = await req('POST', '/api/ai/chat', { token: user.token, body: { messages: [{ role: 'user', content: 'Где находится ALT?' }], language: 'ru' } });
+    assert.equal(ok.status, 200);
+    assert.equal(ok.data.reply, 'Ответ помощника');
+    assert.ok(seen[0].system.includes('Шевченко'), 'в правила попадают сведения об университете');
+    assert.equal(seen[0].messages.at(-1).content, 'Где находится ALT?');
+    assert.equal((await req('POST', '/api/ai/chat', { body: { messages: [{ role: 'user', content: 'x' }] } })).status, 401, 'только для вошедших');
+  } finally {
+    fake.close();
+  }
+});
