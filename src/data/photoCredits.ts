@@ -1,5 +1,19 @@
 // Создано из assets/images/CREDITS.md: авторы и лицензии фото (Wikimedia Commons)
 export const PHOTO_CREDITS: { file: string; title: string; author: string; license: string; url: string }[] = [
+  {"file":"lf_bag.jpg","title":"Trendy Backpack (Unsplash).jpg","author":"Crew crew","license":"CC0","url":"https://commons.wikimedia.org/wiki/File:Trendy_Backpack_(Unsplash).jpg"},
+  {"file":"lf_documents.jpg","title":"Folder stack (Unsplash).jpg","author":"Beatriz Pérez Moya beatriz_perez","license":"CC0","url":"https://commons.wikimedia.org/wiki/File:Folder_stack_(Unsplash).jpg"},
+  {"file":"lf_headphones.jpg","title":"Headphones on a loudspeaker (Unsplash).jpg","author":"Alphacolor 13 duck58cth","license":"CC0","url":"https://commons.wikimedia.org/wiki/File:Headphones_on_a_loudspeaker_(Unsplash).jpg"},
+  {"file":"lf_keys.jpg","title":"Key and keychain.jpg","author":"Swathi sri srinivasa raghavan","license":"CC0","url":"https://commons.wikimedia.org/wiki/File:Key_and_keychain.jpg"},
+  {"file":"lf_phone.jpg","title":"Smartphone with case cover on table.jpg","author":"Santeri Viinamäki","license":"CC BY-SA 4.0","url":"https://commons.wikimedia.org/wiki/File:Smartphone_with_case_cover_on_table.jpg"},
+  {"file":"lf_wallet.jpg","title":"Leather bi-fold wallet by Eugene Pik (2021) 04.jpg","author":"Eugenepik","license":"CC BY-SA 4.0","url":"https://commons.wikimedia.org/wiki/File:Leather_bi-fold_wallet_by_Eugene_Pik_(2021)_04.jpg"},
+  {"file":"mp_books.jpg","title":"Books in stack with lamps (Unsplash).jpg","author":"chuttersnap chuttersnap","license":"CC0","url":"https://commons.wikimedia.org/wiki/File:Books_in_stack_with_lamps_(Unsplash).jpg"},
+  {"file":"mp_clothes.jpg","title":"Jean jacket.jpg","author":"NikosLikomitros","license":"CC0","url":"https://commons.wikimedia.org/wiki/File:Jean_jacket.jpg"},
+  {"file":"mp_dorm.jpg","title":"Laptop and lamp on table (Unsplash).jpg","author":"Tatiana Lapina veila","license":"CC0","url":"https://commons.wikimedia.org/wiki/File:Laptop_and_lamp_on_table_(Unsplash).jpg"},
+  {"file":"mp_electronics.jpg","title":"Laptop on a neat desk (Unsplash).jpg","author":"Norbert Levajsics levajsics","license":"CC0","url":"https://commons.wikimedia.org/wiki/File:Laptop_on_a_neat_desk_(Unsplash).jpg"},
+  {"file":"mp_other.jpg","title":"Books, pencils, laptop, and iphone on a desk (Unsplash).jpg","author":"Aleks Dorohovich aleksdorohovich","license":"CC0","url":"https://commons.wikimedia.org/wiki/File:Books,_pencils,_laptop,_and_iphone_on_a_desk_(Unsplash).jpg"},
+  {"file":"mp_sport.jpg","title":"Colorful pile of dumbbells at the gym.jpg","author":"Ser Amantio di Nicolao","license":"CC BY-SA 4.0","url":"https://commons.wikimedia.org/wiki/File:Colorful_pile_of_dumbbells_at_the_gym.jpg"},
+  {"file":"mp_study.jpg","title":"Colored Pencils (Unsplash).jpg","author":"Joe Shillington joeshillington","license":"CC0","url":"https://commons.wikimedia.org/wiki/File:Colored_Pencils_(Unsplash).jpg"},
+  {"file":"service_sport.jpg","title":"Interior of new modern gym with equipment.jpg","author":"Shixart1985","license":"CC BY 2.0","url":"https://commons.wikimedia.org/wiki/File:Interior_of_new_modern_gym_with_equipment.jpg"},
   {"file":"dorm_laundry.jpg","title":"Condominium laundry room in Gothenburg Sweden 2025.jpg","author":"R. Henrik Nilsson","license":"CC BY 4.0","url":"https://commons.wikimedia.org/wiki/File:Condominium_laundry_room_in_Gothenburg_Sweden_2025.jpg"},
   {
     "file": "hero_earth.jpg",
@@ -42,13 +56,6 @@ export const PHOTO_CREDITS: { file: string; title: string; author: string; licen
     "author": "Diliff",
     "license": "CC BY-SA 3.0",
     "url": "https://commons.wikimedia.org/wiki/File:Duke_Humfrey%27s_Library_Interior_3,_Bodleian_Library,_Oxford,_UK_-_Diliff.jpg"
-  },
-  {
-    "file": "service_sport.jpg",
-    "title": "Oxford rowing afternoon.jpg",
-    "author": "Winky",
-    "license": "CC BY 2.0",
-    "url": "https://commons.wikimedia.org/wiki/File:Oxford_rowing_afternoon.jpg"
   },
   {
     "file": "service_dorm.jpg",

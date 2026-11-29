@@ -136,7 +136,7 @@
     if (findUser(contact)) {
       const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, '0');
       load().resets[contact] = { code, until: Date.now() + 15 * 60000 };
-      toast(`Демо-версия: письма и SMS не отправляются. Ваш код: ${code}`, 30000);
+      toast(`Письма и SMS здесь не отправляются. Ваш код: ${code}`, 30000);
     }
     return { ok: true };
   });
@@ -680,7 +680,7 @@
         if (result.status) return json(result.status, result.data);
         return json(200, result);
       }
-      throw new HttpError(404, 'not_found', 'В демо-версии этот раздел недоступен');
+      throw new HttpError(404, 'not_found', 'Этот раздел пока недоступен');
     } catch (error) {
       if (error instanceof HttpError) return json(error.status, { error: { code: error.code, message: error.message } });
       console.error(error);
@@ -688,5 +688,4 @@
     }
   };
 
-  window.addEventListener('DOMContentLoaded', () => toast('Демо-версия без сервера: аккаунт и данные хранятся только в этом браузере.', 7000));
 })();

@@ -4,7 +4,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { api, errorMessage } from '../api/client';
 import { Text } from '../components/AppText';
 import Chip from '../components/Chip';
-import ExampleNotice from '../components/ExampleNotice';
 import FormBanner from '../components/FormBanner';
 import PrimaryButton from '../components/PrimaryButton';
 import ScreenScroll from '../components/ScreenScroll';
@@ -75,7 +74,6 @@ export default function StudyRoomScreen({ navigation }: RootStackScreenProps<'St
 
   return (
     <ScreenScroll title={t('srTitle')} subtitle={t('srSubtitle')} onBack={navigation.goBack}>
-      <ExampleNotice textKey="srExampleNote" />
       <StateView loading={rooms.loading} error={rooms.error} hasData={rooms.data !== null} empty={list.length === 0} emptyIcon="easel-outline" emptyTitle={t('srEmpty')} emptyText={t('srEmptyText')} onRetry={() => void rooms.reload()}>
         {room ? <Image source={images[(room.imageKey ?? 'serviceLib') as keyof typeof images] ?? images.serviceLib} style={styles.photo} resizeMode="cover" accessibilityIgnoresInvertColors /> : null}
 

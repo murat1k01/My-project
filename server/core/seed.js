@@ -120,9 +120,24 @@ export function seed(db, { demoDorm = true, books = [], newId }) {
   if (demoDorm && count('dorms') === 0) {
     const dormId = newId();
     db.prepare('INSERT INTO dorms (id, name, address, contacts, services, rules, hours) VALUES (?,?,?,?,?,?,?)').run(dormId, DORM.name, DORM.address, DORM.contacts, DORM.services, DORM.rules, DORM.hours);
-    const machine = db.prepare('INSERT INTO machines (id, dorm_id, floor, name) VALUES (?,?,?,?)');
-    machine.run(newId(), dormId, 1, 'Машина 1');
-    machine.run(newId(), dormId, 1, 'Машина 2');
-    machine.run(newId(), dormId, 2, 'Машина 3');
+  }
+
+  // Пять этажей и по стиральной машине на каждом: «Машина N» стоит на N-м этаже.
+  // Для уже созданной базы недостающие машины добавляются, а стандартные переставляются на свои этажи.
+  if (demoDorm) {
+    const dorm = db.prepare('SELECT id FROM dorms WHERE name = ?').get(DORM.name);
+    if (dorm) {
+      const find = db.prepare('SELECT id FROM machines WHERE dorm_id = ? AND name = ?');
+      const move = db.prepare('UPDATE machines SET floor = ? WHERE id = ?');
+      const insert = db.prepare('INSERT INTO machines (id, dorm_id, floor, name) VALUES (?,?,?,?)');
+      for (let floor = 1; floor <= DORM_FLOORS; floor++) {
+        const name = `Машина ${floor}`;
+        const existing = find.get(dorm.id, name);
+        if (existing) move.run(floor, existing.id);
+        else insert.run(newId(), dorm.id, floor, name);
+      }
+    }
   }
 }
+
+const DORM_FLOORS = 5;

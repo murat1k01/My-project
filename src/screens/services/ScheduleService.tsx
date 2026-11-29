@@ -4,7 +4,6 @@ import { useIsFocused } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from '../../components/AppText';
 import EmptyState from '../../components/EmptyState';
-import ExampleNotice from '../../components/ExampleNotice';
 import ScreenScroll from '../../components/ScreenScroll';
 import SegmentedTabs from '../../components/SegmentedTabs';
 import { JOURNAL } from '../../data/academic';
@@ -139,7 +138,6 @@ export default function ScheduleService({ onBack, initialTab }: ServiceScreenPro
               ) : null}
             </View>
           </View>
-          <ExampleNotice textKey="sectionNote" />
         </>
       ) : null}
 
@@ -163,7 +161,6 @@ export default function ScheduleService({ onBack, initialTab }: ServiceScreenPro
               </View>
             );
           })}
-          <ExampleNotice textKey="journalNote" />
         </View>
       ) : null}
 

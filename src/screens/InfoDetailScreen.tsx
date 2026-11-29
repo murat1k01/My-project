@@ -1,4 +1,3 @@
-import { Image, StyleSheet } from 'react-native';
 import type { InfoPage } from '../api/types';
 import { Text } from '../components/AppText';
 import CallButton, { PROJECT_PHONE } from '../components/CallButton';
@@ -6,13 +5,11 @@ import GlassCard from '../components/GlassCard';
 import PrimaryButton from '../components/PrimaryButton';
 import ScreenScroll from '../components/ScreenScroll';
 import StateView from '../components/StateView';
-import { infoImageSource } from '../data/images';
 import { useApi } from '../hooks/useApi';
 import { useI18n } from '../i18n/LanguageContext';
 import type { TranslationKey } from '../i18n/translations';
 import type { RootStackScreenProps } from '../navigation/types';
 import { useTheme } from '../theme/ThemeContext';
-import { radius } from '../theme/metrics';
 import { type } from '../theme/typography';
 import { formatPhone } from '../utils/format';
 
@@ -47,7 +44,6 @@ export default function InfoDetailScreen({ navigation, route }: RootStackScreenP
         emptyText={t('infoPageMissing')}
         onRetry={() => void reload()}
       >
-        <Image source={infoImageSource(page ?? { slug })} style={styles.photo} resizeMode="cover" accessibilityIgnoresInvertColors />
         <GlassCard>
           <Text style={[type.body, { color: colors.textSecondary }]}>{page?.body}</Text>
         </GlassCard>
@@ -64,11 +60,3 @@ export default function InfoDetailScreen({ navigation, route }: RootStackScreenP
     </ScreenScroll>
   );
 }
-
-const styles = StyleSheet.create({
-  photo: {
-    width: '100%',
-    height: 200,
-    borderRadius: radius.lg,
-  },
-});

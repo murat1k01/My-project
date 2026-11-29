@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { InfoPage } from '../api/types';
 import { Text } from '../components/AppText';
@@ -9,7 +9,6 @@ import SavedNotices, { SavedFilter } from '../components/SavedNotices';
 import ScreenScroll from '../components/ScreenScroll';
 import SearchField from '../components/SearchField';
 import StateView from '../components/StateView';
-import { infoImageSource } from '../data/images';
 import { deleteFavorite, FavoriteNotice, loadFavorites, saveFavorite, toggleFavoriteRead } from '../database/favorites';
 import { useApi } from '../hooks/useApi';
 import { useDebounced } from '../hooks/useDebounced';
@@ -124,9 +123,7 @@ export default function InfoScreen({ navigation }: RootStackScreenProps<'Info'>)
                   accessibilityLabel={page.title}
                   style={({ pressed }) => [styles.card, { backgroundColor: colors.glass, borderColor: isSaved ? colors.success : colors.border }, pressed && styles.pressed]}
                 >
-                  <View style={styles.photo}>
-                    <Image source={infoImageSource(page)} style={styles.photoImage} resizeMode="cover" accessibilityIgnoresInvertColors />
-                  </View>
+                  <View style={[styles.accent, { backgroundColor: colors.gold }]} />
                   <View style={styles.texts}>
                     <Text style={[type.subheading, { color: colors.text }]}>{page.title}</Text>
                     <Text style={[type.caption, { color: colors.textSecondary }]} numberOfLines={3}>
@@ -168,18 +165,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     overflow: 'hidden',
   },
-  photo: {
-    width: 104,
-    minHeight: 104,
-    overflow: 'hidden',
-  },
-  // В браузере картинка без явных размеров берёт свой натуральный размер, поэтому width и height заданы
-  photoImage: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    width: '100%',
-    height: '100%',
+  // Золотая полоса слева вместо фото
+  accent: {
+    width: 4,
   },
   texts: {
     flex: 1,

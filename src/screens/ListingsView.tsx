@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+import { Image, ImageBackground, ImageSourcePropType, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
@@ -12,14 +12,18 @@ import PrimaryButton from '../components/PrimaryButton';
 import ScreenScroll from '../components/ScreenScroll';
 import SegmentedTabs from '../components/SegmentedTabs';
 import StateView from '../components/StateView';
+import { images } from '../data/images';
 import { useApi } from '../hooks/useApi';
 import { useI18n } from '../i18n/LanguageContext';
 import type { TranslationKey } from '../i18n/translations';
+import { brand } from '../theme/brand';
 import { useTheme } from '../theme/ThemeContext';
 import { radius, spacing } from '../theme/metrics';
 import { fonts, type } from '../theme/typography';
 import type { IoniconName } from '../types/Service';
 import { formatMoney } from '../utils/format';
+
+const brandGold = brand.gold;
 
 export type ListingKind = 'market' | 'lost' | 'found';
 
@@ -40,13 +44,32 @@ export type Listing = {
   mine: boolean;
 };
 
-/** Категории маркетплейса: ключ хранится в базе, подпись переводится */
-const MARKET_CATEGORIES: { key: string; label: TranslationKey; icon: IoniconName }[] = [
-  { key: 'books', label: 'mpCatBooks', icon: 'book-outline' },
-  { key: 'electronics', label: 'mpCatElectronics', icon: 'laptop-outline' },
-  { key: 'study', label: 'mpCatStudy', icon: 'pencil-outline' },
-  { key: 'other', label: 'mpCatOther', icon: 'grid-outline' },
+type Category = { key: string; label: TranslationKey; icon: IoniconName; image: ImageSourcePropType };
+
+/** Категории маркетплейса: ключ хранится в базе, подпись переводится, фото — иллюстрация категории */
+const MARKET_CATEGORIES: Category[] = [
+  { key: 'books', label: 'mpCatBooks', icon: 'book-outline', image: images.mpBooks },
+  { key: 'electronics', label: 'mpCatElectronics', icon: 'laptop-outline', image: images.mpElectronics },
+  { key: 'study', label: 'mpCatStudy', icon: 'pencil-outline', image: images.mpStudy },
+  { key: 'clothes', label: 'mpCatClothes', icon: 'shirt-outline', image: images.mpClothes },
+  { key: 'sport', label: 'mpCatSport', icon: 'barbell-outline', image: images.mpSport },
+  { key: 'dorm', label: 'mpCatDorm', icon: 'bed-outline', image: images.mpDorm },
+  { key: 'other', label: 'mpCatOther', icon: 'grid-outline', image: images.mpOther },
 ];
+
+/** Категории бюро находок */
+const LF_CATEGORIES: Category[] = [
+  { key: 'bag', label: 'lfCatBag', icon: 'bag-handle-outline', image: images.lfBag },
+  { key: 'keys', label: 'lfCatKeys', icon: 'key-outline', image: images.lfKeys },
+  { key: 'phone', label: 'lfCatPhone', icon: 'phone-portrait-outline', image: images.lfPhone },
+  { key: 'wallet', label: 'lfCatWallet', icon: 'wallet-outline', image: images.lfWallet },
+  { key: 'headphones', label: 'lfCatHeadphones', icon: 'headset-outline', image: images.lfHeadphones },
+  { key: 'documents', label: 'lfCatDocuments', icon: 'document-text-outline', image: images.lfDocuments },
+  { key: 'other', label: 'mpCatOther', icon: 'grid-outline', image: images.mpOther },
+];
+
+const categoriesFor = (kind: ListingKind) => (kind === 'market' ? MARKET_CATEGORIES : LF_CATEGORIES);
+const categoryOf = (item: Listing) => categoriesFor(item.kind).find((c) => c.key === item.category) ?? null;
 
 type Props = {
   /** 'market' — маркетплейс; 'lostfound' — бюро находок с вкладками «Потеряно / Найдено» */
@@ -99,7 +122,10 @@ export default function ListingsView({ mode, onBack, onWrite }: Props) {
             { value: 'found', label: t('lfFound') },
           ]}
           value={lfKind}
-          onChange={setLfKind}
+          onChange={(value) => {
+            setLfKind(value);
+            setCategory(null);
+          }}
         />
       ) : null}
 
@@ -108,27 +134,31 @@ export default function ListingsView({ mode, onBack, onWrite }: Props) {
         <TextInput value={query} onChangeText={setQuery} placeholder={t('lsSearch')} placeholderTextColor={colors.textMuted} accessibilityLabel={t('lsSearch')} style={[styles.searchInput, { color: colors.text }]} />
       </View>
 
-      {mode === 'market' ? (
-        <View style={styles.categories}>
-          {MARKET_CATEGORIES.map((c) => {
-            const active = category === c.key;
-            return (
-              <Pressable
-                key={c.key}
-                onPress={() => setCategory(active ? null : c.key)}
-                accessibilityRole="button"
-                accessibilityState={{ selected: active }}
-                style={({ pressed }) => [styles.category, { backgroundColor: active ? colors.primary : colors.surface, borderColor: active ? colors.primary : colors.border }, pressed && styles.pressed]}
-              >
-                <Ionicons name={c.icon} size={22} color={active ? colors.onPrimary : isDark ? colors.gold : colors.primary} />
-                <Text style={[styles.categoryText, { color: active ? colors.onPrimary : colors.text }]} numberOfLines={1}>
-                  {t(c.label)}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      ) : null}
+      <Text style={[type.heading, { color: heading }]}>{t('lsCategories')}</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categories}>
+        {categoriesFor(kind).map((c) => {
+          const active = category === c.key;
+          return (
+            <Pressable
+              key={c.key}
+              onPress={() => setCategory(active ? null : c.key)}
+              accessibilityRole="button"
+              accessibilityLabel={t(c.label)}
+              accessibilityState={{ selected: active }}
+              style={({ pressed }) => [styles.category, { borderColor: active ? colors.gold : colors.border }, active && styles.categoryActive, pressed && styles.pressed]}
+            >
+              <ImageBackground source={c.image} style={styles.categoryPhoto} resizeMode="cover" accessibilityIgnoresInvertColors>
+                <View style={styles.categoryShade}>
+                  <Ionicons name={active ? 'checkmark-circle' : c.icon} size={18} color={active ? brandGold : '#FFFFFF'} />
+                  <Text style={styles.categoryText} numberOfLines={1}>
+                    {t(c.label)}
+                  </Text>
+                </View>
+              </ImageBackground>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
 
       <PrimaryButton title={creating ? t('lsCancelCreate') : mode === 'market' ? t('mpCreate') : t('lfCreate')} icon={creating ? 'close' : 'add-circle-outline'} variant={creating ? 'glass' : undefined} onPress={() => setCreating((v) => !v)} />
       {creating ? (
@@ -188,15 +218,13 @@ export default function ListingsView({ mode, onBack, onWrite }: Props) {
 function ProductTile({ item, width, onWrite, onToggle, onDelete, onReport }: { item: Listing; width: number; onWrite: () => void; onToggle: () => void; onDelete: () => void; onReport: () => void }) {
   const { colors, isDark } = useTheme();
   const { t } = useI18n();
-  const category = MARKET_CATEGORIES.find((c) => c.key === item.category);
+  const category = categoryOf(item);
   return (
     <View style={[styles.tile, { width, backgroundColor: colors.surface, borderColor: colors.border, shadowColor: colors.shadow }, item.status === 'closed' && styles.closed]}>
       {item.photo ? (
         <Image source={{ uri: item.photo }} style={styles.tilePhoto} accessibilityIgnoresInvertColors />
       ) : (
-        <View style={[styles.tilePhoto, styles.photoEmpty, { backgroundColor: colors.surfaceAlt }]}>
-          <Ionicons name={category?.icon ?? 'pricetag-outline'} size={40} color={colors.textMuted} />
-        </View>
+        <CategoryPhoto category={category} style={styles.tilePhoto} />
       )}
       <View style={styles.tileBody}>
         <Text style={[styles.tileTitle, { color: colors.text }]} numberOfLines={2}>
@@ -238,7 +266,7 @@ function ListingCard({ item, onWrite, onToggle, onDelete, onReport }: { item: Li
   const { colors, isDark } = useTheme();
   const { t } = useI18n();
   const statusText = item.kind === 'market' ? null : item.kind === 'lost' ? t('lfLostBadge') : t('lfFoundBadge');
-  const category = MARKET_CATEGORIES.find((c) => c.key === item.category);
+  const category = categoryOf(item);
 
   return (
     <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }, item.status === 'closed' && styles.closed]}>
@@ -246,9 +274,7 @@ function ListingCard({ item, onWrite, onToggle, onDelete, onReport }: { item: Li
         {item.photo ? (
           <Image source={{ uri: item.photo }} style={styles.photo} accessibilityIgnoresInvertColors />
         ) : (
-          <View style={[styles.photo, styles.photoEmpty, { backgroundColor: colors.surfaceAlt }]}>
-            <Ionicons name={category?.icon ?? (item.kind === 'market' ? 'pricetag-outline' : 'help-circle-outline')} size={30} color={colors.textMuted} />
-          </View>
+          <CategoryPhoto category={category} style={styles.photo} />
         )}
         <View style={styles.flex}>
           <Text style={[styles.title, { color: colors.text }]} numberOfLines={2}>
@@ -287,6 +313,19 @@ function ListingCard({ item, onWrite, onToggle, onDelete, onReport }: { item: Li
   );
 }
 
+/** Фото объявления, если автор своё не добавил: иллюстрация категории с пометкой, что это не снимок самой вещи */
+function CategoryPhoto({ category, style }: { category: Category | null; style: object }) {
+  const { t } = useI18n();
+  return (
+    <ImageBackground source={(category ?? MARKET_CATEGORIES[MARKET_CATEGORIES.length - 1]).image} style={[style, styles.categoryPhotoBox]} resizeMode="cover" accessibilityIgnoresInvertColors>
+      <View style={styles.illustration}>
+        <Ionicons name="image-outline" size={11} color="#FFFFFF" />
+        <Text style={styles.illustrationText}>{t('lsCategoryPhoto')}</Text>
+      </View>
+    </ImageBackground>
+  );
+}
+
 function CreateForm({ kind, onCreated }: { kind: ListingKind; onCreated: () => void }) {
   const { colors } = useTheme();
   const { t } = useI18n();
@@ -322,7 +361,7 @@ function CreateForm({ kind, onCreated }: { kind: ListingKind; onCreated: () => v
         kind,
         title,
         description,
-        category: kind === 'market' ? category : null,
+        category,
         price: kind === 'market' ? Number(price.replace(/\s/g, '')) : undefined,
         place: kind === 'market' ? undefined : place,
         eventDate: kind === 'market' ? undefined : eventDate,
@@ -343,11 +382,6 @@ function CreateForm({ kind, onCreated }: { kind: ListingKind; onCreated: () => v
       {kind === 'market' ? (
         <>
           <FormField label={t('mpPrice')} value={price} onChangeText={setPrice} keyboardType="number-pad" placeholder="5000" />
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-            {MARKET_CATEGORIES.map((c) => (
-              <Chip key={c.key} label={t(c.label)} icon={c.icon} selected={category === c.key} onPress={() => setCategory(c.key)} />
-            ))}
-          </ScrollView>
         </>
       ) : (
         <>
@@ -355,6 +389,11 @@ function CreateForm({ kind, onCreated }: { kind: ListingKind; onCreated: () => v
           <FormField label={t('lfDate')} value={date} onChangeText={setDate} placeholder="25.11.2026" keyboardType="numbers-and-punctuation" />
         </>
       )}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+        {categoriesFor(kind).map((c) => (
+          <Chip key={c.key} label={t(c.label)} icon={c.icon} selected={category === c.key} onPress={() => setCategory(c.key)} />
+        ))}
+      </ScrollView>
       <View style={styles.photoRow}>
         {photo ? <Image source={{ uri: photo }} style={styles.preview} /> : null}
         <PrimaryButton title={photo ? t('lsPhotoChange') : t('lsPhotoAdd')} icon="image-outline" variant="glass" compact onPress={() => void pick()} />
@@ -386,20 +425,57 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
   },
   categories: {
-    flexDirection: 'row',
     gap: spacing.sm,
   },
   category: {
-    flex: 1,
-    alignItems: 'center',
-    gap: 6,
-    paddingVertical: spacing.md,
+    width: 118,
+    height: 92,
     borderRadius: radius.md,
     borderWidth: 1,
+    overflow: 'hidden',
+  },
+  categoryActive: {
+    borderWidth: 2.5,
+  },
+  categoryPhoto: {
+    width: '100%',
+    height: '100%',
+    justifyContent: 'flex-end',
+  },
+  // Затемнение снизу, чтобы подпись читалась на любом фото
+  categoryShade: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    backgroundColor: 'rgba(7, 22, 38, 0.62)',
   },
   categoryText: {
-    fontFamily: fonts.card,
-    fontSize: 11,
+    flex: 1,
+    fontFamily: fonts.semibold,
+    fontSize: 12,
+    color: '#FFFFFF',
+  },
+  categoryPhotoBox: {
+    overflow: 'hidden',
+    justifyContent: 'flex-end',
+  },
+  illustration: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    margin: 5,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 8,
+    backgroundColor: 'rgba(7, 22, 38, 0.6)',
+  },
+  illustrationText: {
+    fontFamily: fonts.medium,
+    fontSize: 9,
+    color: '#FFFFFF',
   },
   pressed: {
     opacity: 0.8,

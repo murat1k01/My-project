@@ -4,7 +4,6 @@ import Svg, { Circle, Defs, LinearGradient as SvgGradient, Path, Polyline, Stop 
 import { Text } from '../components/AppText';
 import { Ionicons } from '@expo/vector-icons';
 import Chip from '../components/Chip';
-import ExampleNotice from '../components/ExampleNotice';
 import GlassCard from '../components/GlassCard';
 import ProgressBar from '../components/ProgressBar';
 import ScreenScroll from '../components/ScreenScroll';
@@ -118,7 +117,6 @@ export default function JournalScreen({ navigation }: RootStackScreenProps<'Jour
         value={tab}
         onChange={setTab}
       />
-      <ExampleNotice textKey="journalNote" />
 
       {tab === 'current' ? (
         <>

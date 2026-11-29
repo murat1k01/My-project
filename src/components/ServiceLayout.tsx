@@ -28,7 +28,7 @@ type Props = {
  * Общий макет экранов сервисов в стиле Oxford Academic Heritage: тёмно-синяя шапка с заголовком,
  * кнопками «назад» и «избранное», кремовая панель с фото-баннером раздела и содержимым.
  */
-export default function ServiceLayout({ service, onBack, children, footer, notice = 'sectionNote' }: Props) {
+export default function ServiceLayout({ service, onBack, children, footer, notice = null }: Props) {
   const { colors, isDark } = useTheme();
   const { t, tr } = useI18n();
   const { isFavorite, toggleFavorite } = useAppData();

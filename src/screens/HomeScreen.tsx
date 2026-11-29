@@ -90,7 +90,6 @@ export default function HomeScreen({ navigation }: MainTabScreenProps<'Home'>) {
     { icon: 'easel-outline', label: t('srTitle'), onPress: () => navigation.navigate('StudyRoom') },
     { icon: 'wallet-outline', label: t('walletTitle'), onPress: () => navigation.navigate('Wallet') },
     { icon: 'document-text-outline', label: t('docTitle'), onPress: () => navigation.navigate('Documents') },
-    { icon: 'map-outline', label: t('mapTitle'), onPress: () => navigation.navigate('CampusMap') },
   ];
 
   return (
